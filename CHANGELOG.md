@@ -4,4 +4,5 @@ This project follows [Semantic Versioning](https://semver.org). Before 1.0, mino
 
 ## 0.1.0 - unreleased
 
-- Initial release.
+- Initial release: `compare`, `Thresholds` and `ComparisonReport` for field fill rates,
+  record counts, parser errors and keyed record differences.
