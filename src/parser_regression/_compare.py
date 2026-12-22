@@ -211,6 +211,8 @@ def _violations(
             limit = drop_limit.get(name) if isinstance(drop_limit, Mapping) else drop_limit
             before = baseline.rate(baseline.filled, name)
             after = candidate.rate(candidate.filled, name)
+            if after is None and baseline.records:
+                after = Fraction(0)  # returning nothing must not slip through the gate
             if limit is None or before is None or after is None:
                 continue
             drop = float(before - after)

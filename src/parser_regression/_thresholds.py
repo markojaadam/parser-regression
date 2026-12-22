@@ -23,13 +23,15 @@ def non_negative_int(value: object, name: str) -> None:
 class Thresholds:
     """Quality gates. ``None`` disables a gate; a value equal to the limit passes.
 
+    ``max_new_errors`` is on by default; the other gates are off.
+
     ``max_fill_rate_drop`` is an absolute drop in fill rate: a number applies to
     every field, a mapping only to the fields it names.
     """
 
     max_fill_rate_drop: float | Mapping[str, float] | None = None
     max_record_count_drop: float | None = None
-    max_new_errors: int | None = None
+    max_new_errors: int | None = 0
     min_key_match_rate: float | None = None
 
     def __post_init__(self) -> None:

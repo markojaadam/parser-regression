@@ -211,7 +211,9 @@ def test_ac06_all_fixtures_failing() -> None:
     assert report.fields == {}
     assert report.keyed.key_match_rate is None
     assert compare(broken, broken, range(3)).passed
-    assert compare(broken, broken, range(3), thresholds=Thresholds()).passed
+    assert not compare(broken, broken, range(3), thresholds=Thresholds()).passed
+    disabled = Thresholds(max_new_errors=None)
+    assert compare(broken, broken, range(3), thresholds=disabled).passed
 
 
 def test_ac06_empty_fixtures() -> None:
@@ -227,7 +229,32 @@ def test_ac06_side_without_records_has_no_rates() -> None:
     delta = report.fields["a"]
     assert delta.candidate.fill_rate is None
     assert delta.fill_rate_delta is None
-    assert [v.rule for v in report.violations] == ["max_record_count_drop"]
+    assert [(v.rule, v.field, v.observed) for v in report.violations] == [
+        ("max_fill_rate_drop", "a", 1.0),
+        ("max_fill_rate_drop", "id", 1.0),
+        ("max_record_count_drop", None, 1.0),
+    ]
+
+
+def test_ac05_fill_rate_gate_alone_catches_empty_candidate() -> None:
+    gates = Thresholds(max_fill_rate_drop=0.05)
+    report = compare(images(94), lambda _: None, range(100), thresholds=gates)
+    assert not report.passed
+    assert Violation("max_fill_rate_drop", "images", 0.94, 0.05) in report.violations
+    assert report.fields["images"].candidate.fill_rate is None
+    assert report.fields["images"].fill_rate_delta is None
+
+
+def test_ac05_fill_rate_gate_alone_catches_partial_crash() -> None:
+    def crashing(n: int) -> dict[str, Any]:
+        if n % 2:
+            raise ValueError
+        return {"id": n, "images": ["a.png"]}
+
+    gates = Thresholds(max_fill_rate_drop=0.05)
+    report = compare(images(100), crashing, range(10), thresholds=gates)
+    assert report.violations == (Violation("max_new_errors", None, 5, 0),)
+    assert not report.passed
 
 
 def test_ac07_mutation_does_not_leak() -> None:

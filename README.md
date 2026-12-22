@@ -32,7 +32,7 @@ report = compare(
     old_parser,
     new_parser,
     fixtures,
-    thresholds=Thresholds(max_fill_rate_drop=0.05, max_record_count_drop=0.0, max_new_errors=0),
+    thresholds=Thresholds(max_fill_rate_drop=0.05, max_record_count_drop=0.0),
 )
 
 assert not report.passed
@@ -71,6 +71,10 @@ records count as `duplicate_keys`. Such records still count in the field statist
 A value equal to the limit passes. Rates are computed exactly before comparison. Rate
 limits must be between 0 and 1.
 
+`max_new_errors` defaults to `0`, so any `Thresholds(...)` fails a candidate that newly
+crashes unless you pass a higher limit or `None`. The other thresholds are off by
+default. With `thresholds=None` (the default of `compare`) nothing is checked.
+
 | Threshold | Violated when |
 | --- | --- |
 | `max_fill_rate_drop` | baseline fill rate minus candidate fill rate exceeds it. A number applies to every field, a mapping only to the fields named |
@@ -78,13 +82,15 @@ limits must be between 0 and 1.
 | `max_new_errors` | the number of fixtures failing only for the candidate exceeds it |
 | `min_key_match_rate` | `key_match_rate` is below it |
 
-A threshold whose metric is `None` is not violated. If any threshold is set and no fixture
-could be compared, the report has a `no_data` violation. Without thresholds the report
-always passes.
+A threshold whose metric is `None` is not violated, with one exception: when the baseline
+has records and the candidate has none, `max_fill_rate_drop` treats the candidate fill
+rate as 0 (the report still shows `None`). If any threshold is enabled, including the
+default `max_new_errors`, and no fixture could be compared, the report has a `no_data`
+violation.
 
-**Set `max_record_count_drop` and `max_new_errors` together with the fill rate limit.** A
-candidate that returns no records at all has no fill rate (`None`), and one that crashes on
-some fixtures has those fixtures excluded, so the fill rate limit alone catches neither.
+Fixtures where either parser fails are excluded from the fill rates, so keep
+`max_new_errors` enabled. A partial loss of records can leave fill rates unchanged; use
+`max_record_count_drop` to catch it.
 
 A fill rate limit for a field name that no record contains never fires, so check the
 spelling of names in a mapping.
