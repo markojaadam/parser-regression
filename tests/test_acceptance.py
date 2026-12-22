@@ -201,6 +201,31 @@ def test_ac05_key_match_rate_boundary() -> None:
         assert report.passed is passed
 
 
+def test_ac05_key_match_gate_catches_duplicating_candidate() -> None:
+    def baseline(n: int) -> dict[str, Any]:
+        return {"id": n}
+
+    def doubled(n: int) -> Records:
+        return [{"id": n}, {"id": n}]
+
+    gates = Thresholds(min_key_match_rate=1.0)
+    report = compare(baseline, doubled, range(4), thresholds=gates)
+    assert report.keyed.key_match_rate is None
+    assert report.violations == (Violation("min_key_match_rate", None, 0.0, 1.0),)
+
+    def half_doubled(n: int) -> Records:
+        return doubled(n) if n % 2 else [baseline(n)]
+
+    report = compare(baseline, half_doubled, range(4), thresholds=gates)
+    assert report.keyed.key_match_rate == 1.0
+    assert report.violations == (Violation("min_key_match_rate", None, 0.5, 1.0),)
+    limit = Thresholds(min_key_match_rate=0.5)
+    assert compare(baseline, half_doubled, range(4), thresholds=limit).passed
+    # Duplicates that the baseline already has are not held against the candidate.
+    assert compare(doubled, doubled, range(4), thresholds=gates).passed
+    assert compare(doubled, baseline, range(4), thresholds=gates).passed
+
+
 def test_ac06_all_fixtures_failing() -> None:
     def broken(_: int) -> None:
         raise ValueError

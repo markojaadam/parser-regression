@@ -124,6 +124,7 @@ class _Diff:
         self.record_key = record_key
         self.max_examples = max_examples
         self.matched = self.added = self.removed = self.changed = 0
+        self.lost_to_duplicates = 0  # unique in the baseline, repeated by the candidate
         self.changed_by_field: Counter[str] = Counter()
         self.added_examples: list[Example] = []
         self.removed_examples: list[Example] = []
@@ -135,10 +136,13 @@ class _Diff:
 
     def add(self, index: int, sides: list[_Side], records: list[list[_Record]]) -> None:
         keyed = [_keys(side_records, self.record_key) for side_records in records]
-        duplicated: set[Hashable] = set()
-        for entries in keyed:
-            counts = Counter(entry[0] for entry in entries if entry is not None)
-            duplicated.update(key for key, count in counts.items() if count > 1)
+        old_counts, new_counts = (
+            Counter(entry[0] for entry in entries if entry is not None) for entries in keyed
+        )
+        duplicated = {k for counts in (old_counts, new_counts) for k, n in counts.items() if n > 1}
+        self.lost_to_duplicates += sum(
+            old_counts[key] == 1 for key, n in new_counts.items() if n > 1
+        )
         unique: list[dict[Hashable, tuple[object, _Record]]] = []
         for side, entries in zip(sides, keyed, strict=True):
             usable: dict[Hashable, tuple[object, _Record]] = {}
@@ -175,6 +179,11 @@ class _Diff:
 
     def key_match_rate(self) -> Fraction | None:
         total = self.matched + self.removed
+        return Fraction(self.matched, total) if total else None
+
+    def gate_key_match_rate(self) -> Fraction | None:
+        """The rate ``min_key_match_rate`` checks: repeating a key must not hide it."""
+        total = self.matched + self.removed + self.lost_to_duplicates
         return Fraction(self.matched, total) if total else None
 
     def result(self) -> KeyedDiff:
@@ -321,7 +330,9 @@ def compare(
     violations = (
         []
         if thresholds is None
-        else _violations(thresholds, sides, names, compared, len(new_errors), diff.key_match_rate())
+        else _violations(
+            thresholds, sides, names, compared, len(new_errors), diff.gate_key_match_rate()
+        )
     )
     return ComparisonReport(
         fixtures=total,

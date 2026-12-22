@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "parser-regression"
-version = "0.1.0"
+version = "0.1.1"
 description = "Compare extraction quality of a baseline and a candidate parser on identical fixtures."
 readme = "README.md"
 requires-python = ">=3.11"

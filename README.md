@@ -80,7 +80,7 @@ default. With `thresholds=None` (the default of `compare`) nothing is checked.
 | `max_fill_rate_drop` | baseline fill rate minus candidate fill rate exceeds it. A number applies to every field, a mapping only to the fields named |
 | `max_record_count_drop` | `(baseline_records - candidate_records) / baseline_records` exceeds it |
 | `max_new_errors` | the number of fixtures failing only for the candidate exceeds it |
-| `min_key_match_rate` | `key_match_rate` is below it |
+| `min_key_match_rate` | the key match rate, counted as described below, is below it |
 
 A threshold whose metric is `None` is not violated, with one exception: when the baseline
 has records and the candidate has none, `max_fill_rate_drop` treats the candidate fill
@@ -91,6 +91,17 @@ violation.
 Fixtures where either parser fails are excluded from the fill rates, so keep
 `max_new_errors` enabled. A partial loss of records can leave fill rates unchanged; use
 `max_record_count_drop` to catch it.
+
+For `min_key_match_rate` only, a key that is unique in the baseline and repeated by the
+candidate counts as unmatched, so duplicating records cannot hide them. The report's
+`keyed.key_match_rate` leaves duplicated keys out, so the `observed` value of the violation
+can be lower than it. Keys repeated by the baseline are not counted either way. If the
+baseline has no record with a unique, usable key (for example a misspelled `record_key`),
+this threshold never fires.
+
+No threshold looks at changed values or types: a candidate that returns different,
+non-empty values under the same keys passes. Inspect `keyed.changed_by_field` and
+`type_counts` for that.
 
 A fill rate limit for a field name that no record contains never fires, so check the
 spelling of names in a mapping.
