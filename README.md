@@ -7,7 +7,7 @@ collapses. `compare` runs both parsers in-process on the same fixtures, aggregat
 records and checks the differences against thresholds you choose. The baseline is a
 reference point, not ground truth.
 
-Status: pre-release. Python 3.11 or newer, no runtime dependencies.
+Python 3.11 or newer, no runtime dependencies.
 
 ## Install
 
